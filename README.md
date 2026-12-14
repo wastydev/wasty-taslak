@@ -167,4 +167,4 @@ Etkinlik yükleyici etkinliğinizi otomatik kaydeder.
 
 ## Lisans
 
-ISC Lisansı
+MIT Lisansı
