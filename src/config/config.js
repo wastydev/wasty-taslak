@@ -23,12 +23,8 @@ function validateEnv() {
   const missing = REQUIRED_ENV_VARS.filter((key) => !process.env[key]);
 
   if (missing.length > 0) {
-    console.error(
-      `[CONFIG] Missing required environment variables: ${missing.join(', ')}`
-    );
-    console.error(
-      `[CONFIG] Please copy .env.example to .env and fill in the required values.`
-    );
+    console.error(`[CONFIG] Missing required environment variables: ${missing.join(', ')}`);
+    console.error(`[CONFIG] Please copy .env.example to .env and fill in the required values.`);
     process.exit(1);
   }
 

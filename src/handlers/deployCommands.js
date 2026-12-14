@@ -8,6 +8,7 @@
 import { REST, Routes } from 'discord.js';
 import { config } from '../config/config.js';
 import { loadCommands, getCommandData } from './commandHandler.js';
+import { resolveDeployTarget } from '../utils/deployTarget.js';
 import { info, error } from '../utils/logger.js';
 
 /**
@@ -30,22 +31,41 @@ async function deploy() {
   }
 
   const forceGlobal = process.argv.includes('--global');
+  const target = resolveDeployTarget({
+    isDev: config.isDev,
+    devGuildId: config.devGuildId,
+    forceGlobal,
+  });
+
+  if (target.scope === 'error') {
+    error(
+      'DEV_GUILD_ID is required in development. Set it in .env or pass --global to deploy globally on purpose.',
+      'DEPLOY',
+    );
+    process.exit(1);
+  }
+
   const rest = new REST({ version: '10' }).setToken(config.token);
 
   try {
-    if (config.devGuildId && config.isDev && !forceGlobal) {
-      info(`Deploying ${commands.length} command(s) to guild ${config.devGuildId} (development mode)`, 'DEPLOY');
-      await rest.put(
-        Routes.applicationGuildCommands(config.clientId, config.devGuildId),
-        { body: commands }
+    if (target.scope === 'guild') {
+      info(
+        `Deploying ${commands.length} command(s) to guild ${target.guildId} (development mode)`,
+        'DEPLOY',
       );
-      info(`Successfully deployed ${commands.length} command(s) to guild ${config.devGuildId}`, 'DEPLOY');
+      await rest.put(Routes.applicationGuildCommands(config.clientId, target.guildId), {
+        body: commands,
+      });
+      info(
+        `Successfully deployed ${commands.length} command(s) to guild ${target.guildId}`,
+        'DEPLOY',
+      );
     } else {
-      info(`Deploying ${commands.length} command(s) globally${forceGlobal ? ' (--global flag)' : ''}`, 'DEPLOY');
-      await rest.put(
-        Routes.applicationCommands(config.clientId),
-        { body: commands }
+      info(
+        `Deploying ${commands.length} command(s) globally${forceGlobal ? ' (--global flag)' : ''}`,
+        'DEPLOY',
       );
+      await rest.put(Routes.applicationCommands(config.clientId), { body: commands });
       info(`Successfully deployed ${commands.length} command(s) globally`, 'DEPLOY');
     }
   } catch (err) {

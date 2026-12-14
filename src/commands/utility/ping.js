@@ -14,7 +14,7 @@ import { success } from '../../utils/embedBuilder.js';
  */
 export const data = new SlashCommandBuilder()
   .setName('ping')
-  .setDescription('Check the bot\'s latency and websocket heartbeat.');
+  .setDescription("Check the bot's latency and websocket heartbeat.");
 
 /** Command cooldown in seconds */
 export const cooldown = 3;
@@ -52,30 +52,26 @@ export async function execute(interaction, client) {
   const uptimeSeconds = process.uptime();
   const uptimeFormatted = formatUptime(uptimeSeconds);
 
-  const embed = success(
-    '🏓 Pong!',
-    `Here are the current latency metrics:`,
-    {
-      fields: [
-        {
-          name: '💓 WebSocket Heartbeat',
-          value: wsPing >= 0 ? `${wsPing}ms` : 'Measuring...',
-          inline: true,
-        },
-        {
-          name: '⚡ Roundtrip Latency',
-          value: `${roundtrip}ms`,
-          inline: true,
-        },
-        {
-          name: '⏱️ Process Uptime',
-          value: uptimeFormatted,
-          inline: true,
-        },
-      ],
-      footer: `Requested by ${interaction.user.tag}`,
-    }
-  );
+  const embed = success('🏓 Pong!', `Here are the current latency metrics:`, {
+    fields: [
+      {
+        name: '💓 WebSocket Heartbeat',
+        value: wsPing >= 0 ? `${wsPing}ms` : 'Measuring...',
+        inline: true,
+      },
+      {
+        name: '⚡ Roundtrip Latency',
+        value: `${roundtrip}ms`,
+        inline: true,
+      },
+      {
+        name: '⏱️ Process Uptime',
+        value: uptimeFormatted,
+        inline: true,
+      },
+    ],
+    footer: `Requested by ${interaction.user.tag}`,
+  });
 
   await interaction.editReply({ embeds: [embed] });
 }
