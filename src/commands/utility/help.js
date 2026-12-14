@@ -22,7 +22,7 @@ export const data = new SlashCommandBuilder()
       .setName('command')
       .setDescription('Name of a command to see detailed information about')
       .setRequired(false)
-      .setAutocomplete(true)
+      .setAutocomplete(true),
   );
 
 /** Command cooldown in seconds */
@@ -47,7 +47,7 @@ export const botPermissions = [];
  * @param {import('discord.js').Client} client - The Discord client instance
  * @returns {Promise<void>}
  */
-export async function autocomplete(interaction, client) {
+export async function autocomplete(interaction, _client) {
   const focused = interaction.options.getFocused(true);
 
   if (focused.name !== 'command') {
@@ -69,7 +69,7 @@ export async function autocomplete(interaction, client) {
  * @param {import('discord.js').Client} client - The Discord client instance
  * @returns {Promise<void>}
  */
-export async function execute(interaction, client) {
+export async function execute(interaction, _client) {
   const requested = interaction.options.getString('command');
 
   if (requested) {
@@ -101,9 +101,7 @@ async function sendCommandOverview(interaction) {
 
   const fields = [];
   for (const [categoryName, categoryCommands] of grouped.entries()) {
-    const lines = categoryCommands.map(
-      (cmd) => `**/${cmd.data.name}** — ${cmd.data.description}`
-    );
+    const lines = categoryCommands.map((cmd) => `**/${cmd.data.name}** — ${cmd.data.description}`);
     fields.push({
       name: `📂 ${categoryName} (${categoryCommands.length})`,
       value: lines.join('\n'),
@@ -116,7 +114,7 @@ async function sendCommandOverview(interaction) {
     {
       fields,
       footer: `Requested by ${interaction.user.tag}`,
-    }
+    },
   );
 
   await interaction.editReply({ embeds: [embed] });
@@ -136,7 +134,7 @@ async function sendCommandDetail(interaction, requested) {
   if (!command) {
     const embed = warn(
       'Command Not Found',
-      `I don't have a command called \`/${requested}\`. Use \`/help\` to see the full list.`
+      `I don't have a command called \`/${requested}\`. Use \`/help\` to see the full list.`,
     );
     await interaction.editReply({ embeds: [embed] });
     return;
@@ -158,14 +156,10 @@ async function sendCommandDetail(interaction, requested) {
     fields.push({ name: '🔒 Access', value: 'Developer only (bot owner)', inline: false });
   }
 
-  const embed = success(
-    `/${data.name}`,
-    data.description,
-    {
-      fields,
-      footer: `Requested by ${interaction.user.tag}`,
-    }
-  );
+  const embed = success(`/${data.name}`, data.description, {
+    fields,
+    footer: `Requested by ${interaction.user.tag}`,
+  });
 
   await interaction.editReply({ embeds: [embed] });
 }

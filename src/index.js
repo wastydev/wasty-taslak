@@ -4,7 +4,7 @@
  * and global error handlers.
  */
 
-import { Client, GatewayIntentBits, Collection } from 'discord.js';
+import { Client, GatewayIntentBits } from 'discord.js';
 import { config } from './config/config.js';
 import { loadCommands, commands } from './handlers/commandHandler.js';
 import { loadEvents } from './handlers/eventHandler.js';
@@ -18,11 +18,9 @@ import { info, warn, error } from './utils/logger.js';
  */
 function createClient() {
   const client = new Client({
-    intents: [
-      GatewayIntentBits.Guilds,
-      GatewayIntentBits.GuildMessages,
-      GatewayIntentBits.MessageContent,
-    ],
+    // Privileged intents are intentionally not enabled by default. Add
+    // MessageContent/GuildMembers here only when a feature actually needs them.
+    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages],
   });
 
   return client;
@@ -83,7 +81,7 @@ initialize(client).catch((err) => {
 });
 
 // Global error handlers
-process.on('unhandledRejection', (reason, promise) => {
+process.on('unhandledRejection', (reason) => {
   error(`Unhandled Promise Rejection: ${reason}`, 'PROCESS');
   console.error(reason);
 });

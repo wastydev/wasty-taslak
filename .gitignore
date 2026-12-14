@@ -16,6 +16,10 @@ build/
 # Runtime data (SQLite database and WAL files)
 data/
 
+# Tooling
+coverage/
+.eslintcache
+
 # Logs
 logs/
 *.log

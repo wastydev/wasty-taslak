@@ -83,7 +83,7 @@ export async function execute(interaction, client) {
 
     const errorReply = errorEmbed(
       'Error',
-      'An unexpected error occurred while processing your interaction.'
+      'An unexpected error occurred while processing your interaction.',
     );
 
     if (interaction.replied || interaction.deferred) {
@@ -132,7 +132,7 @@ async function handleSlashCommand(interaction, client) {
           embeds: [
             errorEmbed(
               'Missing Permissions',
-              `You need the following permissions: ${missingPermissions.join(', ')}`
+              `You need the following permissions: ${missingPermissions.join(', ')}`,
             ),
           ],
           ephemeral: true,
@@ -153,7 +153,7 @@ async function handleSlashCommand(interaction, client) {
           embeds: [
             errorEmbed(
               'Missing Bot Permissions',
-              `I need the following permissions: ${missingPermissions.join(', ')}`
+              `I need the following permissions: ${missingPermissions.join(', ')}`,
             ),
           ],
           ephemeral: true,
@@ -171,7 +171,7 @@ async function handleSlashCommand(interaction, client) {
       embeds: [
         errorEmbed(
           'Cooldown',
-          `Please wait ${timeLeft.toFixed(1)} second(s) before using this command again.`
+          `Please wait ${timeLeft.toFixed(1)} second(s) before using this command again.`,
         ),
       ],
       ephemeral: true,
@@ -189,7 +189,7 @@ async function handleSlashCommand(interaction, client) {
 
     const errorReply = errorEmbed(
       'Command Error',
-      'An error occurred while executing this command.'
+      'An error occurred while executing this command.',
     );
 
     if (interaction.replied || interaction.deferred) {
