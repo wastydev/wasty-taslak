@@ -51,6 +51,13 @@ const MIGRATIONS = [
 ];
 
 /**
+ * Ordered names of every known migration, used by the doctor script to
+ * report pending schema changes.
+ * @type {string[]}
+ */
+export const MIGRATION_NAMES = MIGRATIONS.map((migration) => migration.name);
+
+/**
  * Creates the migrations bookkeeping table and applies every migration that
  * has not run yet, inside a transaction each.
  * @returns {void}

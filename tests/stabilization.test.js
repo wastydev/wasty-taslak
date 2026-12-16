@@ -8,101 +8,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { commands } from '../src/handlers/commandHandler.js';
-import { buttons } from '../src/handlers/componentHandler.js';
+import { buttons, selectMenus, modals, loadComponents } from '../src/handlers/componentHandler.js';
 import * as interactionCreate from '../src/events/interaction/interactionCreate.js';
 import { deferEphemeral, respond } from '../src/utils/respond.js';
 import * as pingCmd from '../src/commands/utility/ping.js';
 import * as helpCmd from '../src/commands/utility/help.js';
 import * as exampleButton from '../src/components/exampleButton.js';
 import { BRAND } from '../src/utils/embedBuilder.js';
-
-let seq = 0;
-
-function makeInteraction({
-  type = 'command',
-  commandName = '',
-  customId = '',
-  userId = 'user1',
-  options = {},
-} = {}) {
-  const calls = { replies: [], updates: [], defers: [], edits: [], follows: [] };
-  const flags = { replied: false, deferred: false };
-  const interaction = {
-    id: `int-${++seq}`,
-    commandName,
-    customId,
-    user: { id: userId, username: 'User', tag: 'User#0001' },
-    member: { permissions: { has: () => true } },
-    guild: { members: { me: { permissions: { has: () => true } } } },
-    inGuild: () => true,
-    get replied() {
-      return flags.replied;
-    },
-    set replied(v) {
-      flags.replied = v;
-    },
-    get deferred() {
-      return flags.deferred;
-    },
-    set deferred(v) {
-      flags.deferred = v;
-    },
-    options: {
-      getString: (name) => options.strings?.[name] ?? null,
-      getFocused: () => options.focused ?? { name: 'command', value: '' },
-    },
-    async reply(payload) {
-      flags.replied = true;
-      calls.replies.push(payload);
-      return { id: 'r' };
-    },
-    async deferReply(payload) {
-      flags.deferred = true;
-      calls.defers.push(payload);
-    },
-    async editReply(payload) {
-      calls.edits.push(payload);
-      return { id: 'e' };
-    },
-    async followUp(payload) {
-      calls.follows.push(payload);
-      return { id: 'f' };
-    },
-    async update(payload) {
-      flags.replied = true;
-      calls.updates.push(payload);
-      return { id: 'u' };
-    },
-    async respond(choices) {
-      calls.choices = choices;
-    },
-    isChatInputCommand: () => type === 'command',
-    isAutocomplete: () => type === 'autocomplete',
-    isButton: () => type === 'button',
-    isStringSelectMenu: () => false,
-    isModalSubmit: () => false,
-    calls,
-  };
-  return interaction;
-}
-
-function embedOf(payload, index = 0) {
-  const embed = payload?.embeds?.[index];
-  return embed && typeof embed.toJSON === 'function' ? embed.toJSON() : embed;
-}
-
-function embedText(payload, index = 0) {
-  const embed = embedOf(payload, index);
-  if (!embed) return '';
-  return [
-    embed.title,
-    embed.description,
-    embed.footer?.text,
-    ...(embed.fields || []).flatMap((f) => [f.name, f.value]),
-  ]
-    .filter(Boolean)
-    .join('\n');
-}
+import { makeInteraction, embedOf, embedText } from './helpers/fakeInteraction.js';
+import { makeClient } from './helpers/fakeClient.js';
 
 test('respond: taze etkileşimde reply, deferred’da editReply, yanıtlanmışta followUp kullanır', async () => {
   const fresh = makeInteraction();
@@ -182,7 +96,7 @@ test('router: bilinmeyen buton ve hata veren buton handler’ı embed ile yanıt
 test('/ping: marka footer’lı embed ve güvenli alanlar döner', async () => {
   const interaction = makeInteraction();
   interaction.createdTimestamp = Date.now();
-  const client = { ws: { ping: 42 } };
+  const client = makeClient({ ping: 42 });
   await pingCmd.execute(interaction, client);
 
   assert.equal(interaction.calls.defers.length, 1);
@@ -220,4 +134,47 @@ test('exampleButton: marka footer’lı embed ile yanıtlar', async () => {
   const embed = embedOf(interaction.calls.replies[0]);
   assert.ok(embed.footer.text.endsWith(BRAND));
   assert.match(embed.description, /Merhaba User/);
+});
+
+test('router: example select menü ve modal seçim/form yanıtı döner', async () => {
+  await loadComponents();
+
+  const selectInteraction = makeInteraction({
+    type: 'selectMenu',
+    customId: 'example:select',
+    values: ['mavi'],
+  });
+  await interactionCreate.execute(selectInteraction, {});
+  assert.equal(selectInteraction.calls.replies.length, 1);
+  const selectEmbed = embedOf(selectInteraction.calls.replies[0]);
+  assert.ok(selectEmbed.footer.text.endsWith(BRAND));
+  assert.match(selectEmbed.description, /mavi/);
+
+  const modalInteraction = makeInteraction({
+    type: 'modal',
+    customId: 'example:modal',
+    fields: { message: 'geri bildirim' },
+  });
+  await interactionCreate.execute(modalInteraction, {});
+  assert.equal(modalInteraction.calls.replies.length, 1);
+  const modalEmbed = embedOf(modalInteraction.calls.replies[0]);
+  assert.ok(modalEmbed.footer.text.endsWith(BRAND));
+  assert.ok(embedText(modalInteraction.calls.replies[0]).includes('geri bildirim'));
+
+  const emptyModal = makeInteraction({ type: 'modal', customId: 'example:modal', fields: {} });
+  await interactionCreate.execute(emptyModal, {});
+  assert.ok(embedText(emptyModal.calls.replies[0]).includes('—'));
+});
+
+test('router: bilinmeyen select menü ve modal customId’si uyarı embed’i döner', async () => {
+  selectMenus.clear();
+  modals.clear();
+
+  const selectInteraction = makeInteraction({ type: 'selectMenu', customId: 'yok:select' });
+  await interactionCreate.execute(selectInteraction, {});
+  assert.equal(embedOf(selectInteraction.calls.replies[0]).title, 'Unknown Component');
+
+  const modalInteraction = makeInteraction({ type: 'modal', customId: 'yok:modal' });
+  await interactionCreate.execute(modalInteraction, {});
+  assert.equal(embedOf(modalInteraction.calls.replies[0]).title, 'Unknown Component');
 });
