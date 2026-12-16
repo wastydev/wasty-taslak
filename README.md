@@ -6,6 +6,8 @@ hazır bir bot sunmak değil; komut, event ve etkileşim yönetimini denemiş,
 SQLite ve isteğe bağlı PM2 ile çalışır; sharding veya çoklu sunucu ölçekleme
 içermez.
 
+> **Sürüm 1.3.0** — marka footer'lı embed fabrikası ve etkileşim router stabilizasyonu.
+
 ## Özellikler
 
 - **ESM Modülleri** — `"type": "module"` ile yerel ES modülleri
@@ -31,8 +33,12 @@ içermez.
   ve `client.on('error')`
 - **Yapılandırılmış Logger** — Renk kodlu, zaman damgalı ve seviyeli konsol
   çıktısı
-- **Embed Builder** — Standartlaştırılmış embed fabrikası (`success`,
-  `error`, `warn`, `info`)
+- **Embed Builder** — Standartlaştırılmış, marka footer'lı embed fabrikası
+  (`success`, `error`, `warn`, `info`); güvenli alan ve kısaltma yardımcıları
+  (`field`, `truncate`)
+- **Etkileşim Yanıt Standardı** — `respond` yardımcısı (`reply` → `editReply`
+  → `followUp`); bilinmeyen komut/komponent ve handler hataları kullanıcıya
+  embed ile döner
 - **SQLite Veri Katmanı** — `better-sqlite3` ile kalıcı depolama: WAL modu,
   sürümlenmiş migration runner ve sunucu bazlı key-value ayar yardımcıları
 - **PM2 Yapılandırması** — Üretim için hazır process manager ayarları
@@ -247,6 +253,14 @@ API'siyle tutarlı bir kopya alır, kopyayı `PRAGMA integrity_check` ile
 doğrular ve `backups/` altında en yeni `BACKUP_RETENTION` (varsayılan 7)
 dosyayı tutar. Yedek tek dosyadır (WAL yan dosyası bırakmaz).
 
+## Görsel Kimlik ve Etkileşim Standardı
+
+- **Marka footer'ı:** Tüm embed'ler `src/utils/embedBuilder.js` üzerinden üretilir; footer `Taslak` markasıyla biter (`Requested by ... • Taslak`). Renk paleti `EmbedColor` (`SUCCESS`, `ERROR`, `WARN`, `INFO`, `PRIMARY`, `ACCENT`, `NEUTRAL`) altında toplanır.
+- **Güvenli alanlar:** Başlık ≤ 256, açıklama ≤ 4096, alan adı ≤ 256, alan değeri ≤ 1024, en fazla 25 alan; uzun değerler `…` ile kısaltılır, boş alan değerleri `—` olur.
+- **Yanıt akışı:** `src/utils/respond.js` yeni etkileşimde `reply`, deferred etkileşimde `editReply`, yanıtlanmış etkileşimde `followUp` kullanır; `deferEphemeral()` tekrar defer göndermez.
+- **Router davranışı:** Bilinmeyen slash komutu ve tanınmayan buton/menü/modal `customId`'si ephemeral uyarı embed'iyle yanıtlanır; komut veya komponent handler hatası kullanıcıya genel hata embed'i döner, teknik detay yalnız loglara yazılır.
+- **Örnek kullanım:** `/ping` ve `/help` marka footer'lı embed kullanır; `src/components/exampleButton.js` embed yanıtı verir.
+
 ## Test ve CI
 
 ```bash
@@ -257,8 +271,11 @@ npm run format:check
 
 GitHub Actions her push ve pull request'te Node 22 ile bu üç adımı çalıştırır.
 
-Test kapsamı: deploy hedefi, embed fabrikası, DM/sunucu kapısı, yedekleme +
-bütünlük doğrulaması, komponent yükleyici ve migration idempotentliği.
+Test kapsamı (7 dosya / 24 test): deploy hedefi, embed fabrikası (marka footer'ı
++ güvenli alanlar), `respond` yardımcısı, etkileşim router'ı (bilinmeyen komut/
+buton, deferred hata), `/ping` ve `/help` görünümleri, örnek buton, DM/sunucu
+kapısı, yedekleme + bütünlük doğrulaması, komponent yükleyici ve migration
+idempotentliği.
 
 ## Lisans
 
