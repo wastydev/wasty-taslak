@@ -25,6 +25,9 @@ export const category = 'Utility';
 /** Whether this command is restricted to developers only */
 export const devOnly = false;
 
+/** Commands are guild-only by default; set false to allow DMs */
+export const guildOnly = true;
+
 /** Required user Discord permissions (array of permission strings) */
 export const userPermissions = [];
 

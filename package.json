@@ -1,6 +1,6 @@
 {
   "name": "discord-bot-boilerplate",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Modular Discord.js v14 bot boilerplate using ESM",
   "main": "src/index.js",
   "type": "module",
@@ -8,10 +8,11 @@
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "deploy": "node src/handlers/deployCommands.js",
+    "backup": "node scripts/backup-db.js",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "format": "prettier --write \"src/**/*.js\" \"tests/**/*.js\"",
-    "format:check": "prettier --check \"src/**/*.js\" \"tests/**/*.js\"",
+    "format": "prettier --write \"src/**/*.js\" \"tests/**/*.js\" \"scripts/**/*.js\"",
+    "format:check": "prettier --check \"src/**/*.js\" \"tests/**/*.js\" \"scripts/**/*.js\"",
     "test": "node --test \"tests/*.test.js\""
   },
   "keywords": [

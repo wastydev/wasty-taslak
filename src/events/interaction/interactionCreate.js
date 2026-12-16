@@ -11,6 +11,7 @@ import { error as errorEmbed } from '../../utils/embedBuilder.js';
 import { config } from '../../config/config.js';
 import { commands } from '../../handlers/commandHandler.js';
 import { buttons, selectMenus, modals, resolveHandler } from '../../handlers/componentHandler.js';
+import { isGuildContextBlocked } from '../../utils/interactionGate.js';
 
 const cooldowns = new Collection();
 const DEFAULT_COOLDOWN = 3;
@@ -113,6 +114,16 @@ async function handleSlashCommand(interaction, client) {
   if (devOnly && interaction.user.id !== config.ownerId) {
     await interaction.reply({
       embeds: [errorEmbed('Restricted', 'This command is restricted to bot developers.')],
+      ephemeral: true,
+    });
+    return;
+  }
+
+  // Commands are guild-only by default. A DM interaction skips the permission
+  // block below, so it must not reach command execution either.
+  if (isGuildContextBlocked({ inGuild: interaction.inGuild(), guildOnly: command.guildOnly })) {
+    await interaction.reply({
+      embeds: [errorEmbed('Server Only', 'This command can only be used inside a server.')],
       ephemeral: true,
     });
     return;

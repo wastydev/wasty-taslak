@@ -8,6 +8,7 @@ import { Client, GatewayIntentBits } from 'discord.js';
 import { config } from './config/config.js';
 import { loadCommands, commands } from './handlers/commandHandler.js';
 import { loadEvents } from './handlers/eventHandler.js';
+import { loadComponents } from './handlers/componentHandler.js';
 import { initDatabase, closeDatabase } from './database/db.js';
 import { migrate } from './database/migrate.js';
 import { info, warn, error } from './utils/logger.js';
@@ -44,6 +45,10 @@ async function initialize(client) {
     // Load events (async: waits for all dynamic imports to settle)
     await loadEvents(client);
     info('Events loaded', 'INIT');
+
+    // Load button/select/modal handlers from src/components (0 is fine)
+    const componentCount = await loadComponents();
+    info(`Loaded ${componentCount} component(s)`, 'INIT');
 
     // Login to Discord
     await client.login(config.token);

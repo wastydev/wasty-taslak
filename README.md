@@ -172,6 +172,7 @@ pm2 monit
 | `npm run lint:fix` | ESLint'in düzeltebildiği sorunları düzeltir |
 | `npm run format` | Prettier ile kaynak ve test dosyalarını biçimlendirir |
 | `npm run format:check` | Biçimlendirmeyi denetler (CI'da çalışır) |
+| `npm run backup` | SQLite veritabanını WAL-güvenli yedekler (`backups/`, son 7 dosya) |
 
 ## Veritabanı
 
@@ -199,6 +200,8 @@ Bağlantı, komutlar yüklenmeden önce açılır ve graceful shutdown'da kapat�
    - `cooldown` — Saniye cinsinden cooldown (opsiyonel, varsayılan 3)
    - `category` — Komut kategorisi metni
    - `devOnly` — Boolean, bot sahibiyle sınırlar
+   - `guildOnly` — Boolean, varsayılan `true`: komut yalnız sunucuda çalışır;
+     DM'e açmak için `false` yapın
    - `userPermissions` — Gerekli Discord izinleri dizisi
    - `botPermissions` — Bot için gerekli Discord izinleri dizisi
    - `execute(interaction, client)` — Komutu çalıştıran async fonksiyon
@@ -225,6 +228,25 @@ tamamlamaya ekstra bir iş yapmadan dahil olur.
 
 Etkinlik yükleyici etkinliğinizi otomatik kaydeder.
 
+## Yeni Komponent Ekleme
+
+1. `src/components/` altında yeni bir dosya oluşturun (örnek:
+   `src/components/exampleButton.js`)
+2. Şunları dışa aktarın:
+   - `kind` — `'button'`, `'selectMenu'` veya `'modal'`
+   - `customId` — Eşleşecek `customId` (tam veya prefix)
+   - `execute(interaction, client)` — Komponenti işleyen async fonksiyon
+
+`loadComponents()` startup'ta klasörü tarar ve handler'ları kaydeder;
+`src/components/` yoksa sessizce 0 komponent yüklenir.
+
+## Yedekleme
+
+`npm run backup`, `src/utils/backup.js` üzerinden SQLite'ın online backup
+API'siyle tutarlı bir kopya alır, kopyayı `PRAGMA integrity_check` ile
+doğrular ve `backups/` altında en yeni `BACKUP_RETENTION` (varsayılan 7)
+dosyayı tutar. Yedek tek dosyadır (WAL yan dosyası bırakmaz).
+
 ## Test ve CI
 
 ```bash
@@ -234,6 +256,9 @@ npm run format:check
 ```
 
 GitHub Actions her push ve pull request'te Node 22 ile bu üç adımı çalıştırır.
+
+Test kapsamı: deploy hedefi, embed fabrikası, DM/sunucu kapısı, yedekleme +
+bütünlük doğrulaması, komponent yükleyici ve migration idempotentliği.
 
 ## Lisans
 

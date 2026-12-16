@@ -15,6 +15,7 @@ build/
 
 # Runtime data (SQLite database and WAL files)
 data/
+backups/
 
 # Tooling
 coverage/

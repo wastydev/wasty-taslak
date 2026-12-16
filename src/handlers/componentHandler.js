@@ -5,6 +5,10 @@
  */
 
 import { Collection } from 'discord.js';
+import { readdirSync } from 'node:fs';
+import { dirname, extname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { warn } from '../utils/logger.js';
 
 /**
  * Registry for button handlers keyed by customId.
@@ -75,4 +79,64 @@ export function resolveHandler(registry, customId) {
   }
 
   return null;
+}
+
+/** Directory scanned by loadComponents(), resolved relative to this file */
+const COMPONENTS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'components');
+
+/** Maps an exported `kind` to its registry */
+const KIND_REGISTRIES = {
+  button: buttons,
+  selectMenu: selectMenus,
+  modal: modals,
+};
+
+/**
+ * Recursively loads component modules from src/components and registers each
+ * one by its exported `kind` and `customId`. A module must export
+ * `kind`, `customId` and an `execute(interaction, client)` function.
+ * @param {string} [dir=COMPONENTS_DIR] - Directory to scan
+ * @returns {Promise<number>} Number of registered components
+ */
+export async function loadComponents(dir = COMPONENTS_DIR) {
+  let entries;
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    // No components directory yet: nothing to load.
+    return 0;
+  }
+
+  let registered = 0;
+
+  for (const entry of entries) {
+    const fullPath = join(dir, entry.name);
+
+    if (entry.isDirectory()) {
+      registered += await loadComponents(fullPath);
+      continue;
+    }
+
+    if (extname(entry.name) !== '.js') {
+      continue;
+    }
+
+    const module = await import(pathToFileURL(fullPath).href);
+    const registry = KIND_REGISTRIES[module.kind];
+
+    if (!registry) {
+      warn(`Component skipped (unknown kind "${module.kind}"): ${entry.name}`, 'COMPONENT');
+      continue;
+    }
+
+    if (typeof module.customId !== 'string' || typeof module.execute !== 'function') {
+      warn(`Component skipped (missing customId/execute): ${entry.name}`, 'COMPONENT');
+      continue;
+    }
+
+    registry.set(module.customId, { customId: module.customId, execute: module.execute });
+    registered += 1;
+  }
+
+  return registered;
 }
