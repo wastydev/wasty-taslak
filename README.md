@@ -6,7 +6,7 @@ hazır bir bot sunmak değil; komut, event ve etkileşim yönetimini denemiş,
 SQLite ve isteğe bağlı PM2 ile çalışır; sharding veya çoklu sunucu ölçekleme
 içermez.
 
-> **Sürüm 1.3.0** — marka footer'lı embed fabrikası ve etkileşim router stabilizasyonu.
+> **Sürüm 1.4.0** — `/settings` yönetim komutu, çalışan select/modal örnekleri, `npm run doctor` teşhis scripti ve `npm run check` kalite kapısı.
 
 ## Özellikler
 
@@ -17,10 +17,14 @@ içermez.
 - **Kendini Güncelleyen `/help`** — Komut kayıt defterinden canlı okur, tüm
   komutları kategoriye göre gruplu listeler; komut başına detay görünümü ve
   otomatik tamamlama içerir
+- **`/settings` Yönetim Komutu** — `guild_settings` deposunda `list`, `get`,
+  `set`, `reset` alt komutları; JSON otomatik ayrıştırma, anahtar doğrulama,
+  `ManageGuild` yetkisi ve anahtar otomatik tamamlama
 - **Dinamik Etkinlik Yükleyici** — Client etkinliklerini `once`/`on`
   desteğiyle recursive olarak otomatik yükler
 - **Komponent Yöneticileri** — Buton, seçim menüsü ve modal için `customId`
-  prefix yönlendirmesiyle modüler handler'lar
+  prefix yönlendirmesiyle modüler handler'lar; çalışan `exampleButton`,
+  `exampleSelect` ve `exampleModal` örnekleri dahil
 - **Slash Komut Dağıtımı** — `npm run deploy` ile sunucuya özel (dev) veya
   global (prod) dağıtım
 - **Cooldown Sistemi** — Komut ve kullanıcı bazında, bypass'a kapalı
@@ -44,7 +48,11 @@ içermez.
 - **PM2 Yapılandırması** — Üretim için hazır process manager ayarları
 - **Katı Yapılandırma Doğrulaması** — Zorunlu env değişkenleri eksikse
   hızlıca başarısız olur
-- **Kalite Hattı** — ESLint, Prettier, `node:test` ve GitHub Actions CI
+- **Teşhis Scripti** — `npm run doctor`; env değişkenleri, deploy hedefi,
+  SQLite bütünlüğü, migration durumu ve `guild_settings` sayısını raporlar
+- **Kalite Hattı** — ESLint, Prettier, `node:test` ve GitHub Actions CI;
+  `npm run check` üçünü tek komutta çalıştırır; paylaşılan test yardımcıları
+  (`tests/helpers/`) sahte interaction/client üretir
 
 ## Gereksinimler
 
@@ -67,7 +75,12 @@ src/
 ├── commands/
 │   └── utility/
 │       ├── help.js             # /help — kendini güncelleyen komut listesi
-│       └── ping.js             # /ping slash komutu
+│       ├── ping.js             # /ping slash komutu
+│       └── settings.js         # /settings — guild_settings list/get/set/reset
+├── components/
+│   ├── exampleButton.js        # Örnek buton (example:hello)
+│   ├── exampleModal.js         # Örnek modal (example:modal)
+│   └── exampleSelect.js        # Örnek select menü (example:select)
 ├── database/
 │   ├── db.js                   # SQLite bağlantısı + sorgu yardımcıları
 │   ├── migrate.js              # Sürümlenmiş migration runner
@@ -78,10 +91,15 @@ src/
 │   └── interaction/
 │       └── interactionCreate.js # Tek noktadan etkileşim yönlendirici
 └── utils/
+    ├── backup.js               # WAL-güvenli SQLite yedeği
     ├── deployTarget.js         # Deploy kapsamı (guild/global) çözümleyici
+    ├── doctor.js               # npm run doctor kontrolleri
+    ├── embedBuilder.js         # Standartlaştırılmış embed fabrikası
+    ├── interactionGate.js      # Sunucu/DM kapısı
     ├── logger.js               # Yapılandırılmış, renk kodlu logger
-    └── embedBuilder.js         # Standartlaştırılmış embed fabrikası
-tests/                          # node:test testleri
+    └── respond.js              # Güvenli reply/editReply/followUp akışı
+scripts/                        # backup-db.js, doctor.js
+tests/                          # node:test testleri + helpers/ sahte interaction/client
 ```
 
 ## Kurulum
@@ -179,6 +197,8 @@ pm2 monit
 | `npm run format` | Prettier ile kaynak ve test dosyalarını biçimlendirir |
 | `npm run format:check` | Biçimlendirmeyi denetler (CI'da çalışır) |
 | `npm run backup` | SQLite veritabanını WAL-güvenli yedekler (`backups/`, son 7 dosya) |
+| `npm run doctor` | Env, deploy hedefi, SQLite bütünlüğü ve migration durumunu raporlar |
+| `npm run check` | `lint` + `format:check` + `test` kalite kapısını tek seferde çalıştırır |
 
 ## Veritabanı
 
@@ -194,6 +214,9 @@ takip edilir.
   `getAllGuildSettings` yardımcıları. Değerler JSON olarak saklanır,
   dolayısıyla her serileştirilebilir değer güvenle dolaşır. Anahtara `null`
   atamak kaydı siler.
+- `/settings` komutu bu depoyu yönetir: `list`, `get key`, `set key value`
+  (geçerli JSON otomatik ayrıştırılır; `null` düz metin olarak saklanır),
+  `reset key`. Anahtarlar `a-z0-9_.:-` karakterlerinden oluşur (en fazla 64).
 
 Bağlantı, komutlar yüklenmeden önce açılır ve graceful shutdown'da kapatılır.
 
@@ -236,8 +259,8 @@ Etkinlik yükleyici etkinliğinizi otomatik kaydeder.
 
 ## Yeni Komponent Ekleme
 
-1. `src/components/` altında yeni bir dosya oluşturun (örnek:
-   `src/components/exampleButton.js`)
+1. `src/components/` altında yeni bir dosya oluşturun (örnekler:
+   `exampleButton.js`, `exampleSelect.js`, `exampleModal.js`)
 2. Şunları dışa aktarın:
    - `kind` — `'button'`, `'selectMenu'` veya `'modal'`
    - `customId` — Eşleşecek `customId` (tam veya prefix)
@@ -259,7 +282,7 @@ dosyayı tutar. Yedek tek dosyadır (WAL yan dosyası bırakmaz).
 - **Güvenli alanlar:** Başlık ≤ 256, açıklama ≤ 4096, alan adı ≤ 256, alan değeri ≤ 1024, en fazla 25 alan; uzun değerler `…` ile kısaltılır, boş alan değerleri `—` olur.
 - **Yanıt akışı:** `src/utils/respond.js` yeni etkileşimde `reply`, deferred etkileşimde `editReply`, yanıtlanmış etkileşimde `followUp` kullanır; `deferEphemeral()` tekrar defer göndermez.
 - **Router davranışı:** Bilinmeyen slash komutu ve tanınmayan buton/menü/modal `customId`'si ephemeral uyarı embed'iyle yanıtlanır; komut veya komponent handler hatası kullanıcıya genel hata embed'i döner, teknik detay yalnız loglara yazılır.
-- **Örnek kullanım:** `/ping` ve `/help` marka footer'lı embed kullanır; `src/components/exampleButton.js` embed yanıtı verir.
+- **Örnek kullanım:** `/ping`, `/help` ve `/settings` marka footer'lı embed kullanır; `exampleButton`, `exampleSelect` ve `exampleModal` embed yanıtı verir.
 
 ## Test ve CI
 
@@ -267,15 +290,18 @@ dosyayı tutar. Yedek tek dosyadır (WAL yan dosyası bırakmaz).
 npm test
 npm run lint
 npm run format:check
+npm run check   # üçünü birlikte çalıştırır
 ```
 
 GitHub Actions her push ve pull request'te Node 22 ile bu üç adımı çalıştırır.
 
-Test kapsamı (7 dosya / 24 test): deploy hedefi, embed fabrikası (marka footer'ı
+Test kapsamı (9 dosya / 38 test): deploy hedefi, embed fabrikası (marka footer'ı
 + güvenli alanlar), `respond` yardımcısı, etkileşim router'ı (bilinmeyen komut/
-buton, deferred hata), `/ping` ve `/help` görünümleri, örnek buton, DM/sunucu
-kapısı, yedekleme + bütünlük doğrulaması, komponent yükleyici ve migration
-idempotentliği.
+buton/menü/modal, deferred hata), `/ping` ve `/help` görünümleri, `/settings`
+(list/get/set/reset, doğrulama, autocomplete), örnek buton/select/modal,
+`npm run doctor` kontrolleri, DM/sunucu kapısı, yedekleme + bütünlük doğrulaması,
+komponent yükleyici ve migration idempotentliği. Testler `tests/helpers/`
+altındaki paylaşılan sahte interaction/client yardımcılarını kullanır.
 
 ## Lisans
 
