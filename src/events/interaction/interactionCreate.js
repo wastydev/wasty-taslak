@@ -7,7 +7,8 @@
 
 import { Collection } from 'discord.js';
 import { info, warn, error } from '../../utils/logger.js';
-import { error as errorEmbed } from '../../utils/embedBuilder.js';
+import { error as errorEmbed, warn as warnEmbed } from '../../utils/embedBuilder.js';
+import { respond } from '../../utils/respond.js';
 import { config } from '../../config/config.js';
 import { commands } from '../../handlers/commandHandler.js';
 import { buttons, selectMenus, modals, resolveHandler } from '../../handlers/componentHandler.js';
@@ -38,8 +39,9 @@ function checkCooldown(commandName, userId, cooldownSeconds) {
   return null;
 }
 
-// Periodically remove expired cooldown entries to prevent memory leaks
-setInterval(() => {
+// Periodically remove expired cooldown entries to prevent memory leaks.
+// unref() keeps tests/dry-runs from hanging on this interval.
+const cleanupInterval = setInterval(() => {
   const now = Date.now();
   for (const [commandName, timestamps] of cooldowns.entries()) {
     for (const [userId, expiration] of timestamps.entries()) {
@@ -52,9 +54,18 @@ setInterval(() => {
     }
   }
 }, 60000);
+if (typeof cleanupInterval.unref === 'function') cleanupInterval.unref();
 
 export const name = 'interactionCreate';
 export const once = false;
+
+async function sendComponentError(interaction, err, title, logLabel, customId) {
+  error(`${logLabel} error (${customId}): ${err.message}`, 'INTERACTION');
+  console.error(err);
+  await respond(interaction, {
+    embeds: [errorEmbed(title, 'An error occurred while processing this interaction.')],
+  }).catch(() => {});
+}
 
 /**
  * Executes when an interaction is created.
@@ -86,12 +97,7 @@ export async function execute(interaction, client) {
       'Error',
       'An unexpected error occurred while processing your interaction.',
     );
-
-    if (interaction.replied || interaction.deferred) {
-      await interaction.followUp({ embeds: [errorReply], ephemeral: true }).catch(() => {});
-    } else {
-      await interaction.reply({ embeds: [errorReply], ephemeral: true }).catch(() => {});
-    }
+    await respond(interaction, { embeds: [errorReply] }).catch(() => {});
   }
 }
 
@@ -106,6 +112,14 @@ async function handleSlashCommand(interaction, client) {
 
   if (!command) {
     warn(`Unknown command: ${interaction.commandName}`, 'COMMAND');
+    await respond(interaction, {
+      embeds: [
+        warnEmbed(
+          'Unknown Command',
+          'This command is no longer available. Please try again after commands are redeployed.',
+        ),
+      ],
+    }).catch(() => {});
     return;
   }
 
@@ -202,12 +216,7 @@ async function handleSlashCommand(interaction, client) {
       'Command Error',
       'An error occurred while executing this command.',
     );
-
-    if (interaction.replied || interaction.deferred) {
-      await interaction.followUp({ embeds: [errorReply], ephemeral: true }).catch(() => {});
-    } else {
-      await interaction.reply({ embeds: [errorReply], ephemeral: true }).catch(() => {});
-    }
+    await respond(interaction, { embeds: [errorReply] }).catch(() => {});
   }
 }
 
@@ -228,6 +237,7 @@ async function handleAutocomplete(interaction, client) {
     await command.autocomplete(interaction, client);
   } catch (err) {
     error(`Autocomplete error: ${err.message}`, 'AUTOCOMPLETE');
+    await interaction.respond([]).catch(() => {});
   }
 }
 
@@ -243,6 +253,14 @@ async function handleButton(interaction, client) {
 
   if (!handler) {
     warn(`No handler for button: ${customId}`, 'BUTTON');
+    await respond(interaction, {
+      embeds: [
+        warnEmbed(
+          'Unknown Component',
+          'This button is no longer available. Please run the command again.',
+        ),
+      ],
+    }).catch(() => {});
     return;
   }
 
@@ -250,8 +268,7 @@ async function handleButton(interaction, client) {
     info(`Button clicked: ${customId} by ${interaction.user.tag}`, 'BUTTON');
     await handler.execute(interaction, client);
   } catch (err) {
-    error(`Button handler error (${customId}): ${err.message}`, 'BUTTON');
-    console.error(err);
+    await sendComponentError(interaction, err, 'Component Error', 'BUTTON', customId);
   }
 }
 
@@ -267,6 +284,14 @@ async function handleSelectMenu(interaction, client) {
 
   if (!handler) {
     warn(`No handler for select menu: ${customId}`, 'SELECT_MENU');
+    await respond(interaction, {
+      embeds: [
+        warnEmbed(
+          'Unknown Component',
+          'This menu is no longer available. Please run the command again.',
+        ),
+      ],
+    }).catch(() => {});
     return;
   }
 
@@ -274,8 +299,7 @@ async function handleSelectMenu(interaction, client) {
     info(`Select menu used: ${customId} by ${interaction.user.tag}`, 'SELECT_MENU');
     await handler.execute(interaction, client);
   } catch (err) {
-    error(`Select menu handler error (${customId}): ${err.message}`, 'SELECT_MENU');
-    console.error(err);
+    await sendComponentError(interaction, err, 'Component Error', 'SELECT_MENU', customId);
   }
 }
 
@@ -291,6 +315,14 @@ async function handleModal(interaction, client) {
 
   if (!handler) {
     warn(`No handler for modal: ${customId}`, 'MODAL');
+    await respond(interaction, {
+      embeds: [
+        warnEmbed(
+          'Unknown Component',
+          'This form is no longer available. Please run the command again.',
+        ),
+      ],
+    }).catch(() => {});
     return;
   }
 
@@ -298,7 +330,6 @@ async function handleModal(interaction, client) {
     info(`Modal submitted: ${customId} by ${interaction.user.tag}`, 'MODAL');
     await handler.execute(interaction, client);
   } catch (err) {
-    error(`Modal handler error (${customId}): ${err.message}`, 'MODAL');
-    console.error(err);
+    await sendComponentError(interaction, err, 'Component Error', 'MODAL', customId);
   }
 }

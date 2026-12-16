@@ -4,6 +4,8 @@
  * new component: export `kind`, `customId` and `execute`.
  */
 
+import { info } from '../utils/embedBuilder.js';
+
 /** Registry this component belongs to */
 export const kind = 'button';
 
@@ -16,8 +18,6 @@ export const customId = 'example:hello';
  * @returns {Promise<void>}
  */
 export async function execute(interaction) {
-  await interaction.reply({
-    content: `Merhaba ${interaction.user.username}! Bu bir örnek butondur.`,
-    ephemeral: true,
-  });
+  const embed = info('👋 Merhaba!', `Merhaba ${interaction.user.username}! Bu bir örnek butondur.`);
+  await interaction.reply({ embeds: [embed], ephemeral: true });
 }

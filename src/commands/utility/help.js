@@ -7,7 +7,7 @@
  */
 
 import { SlashCommandBuilder } from 'discord.js';
-import { success, warn } from '../../utils/embedBuilder.js';
+import { info, warn, field } from '../../utils/embedBuilder.js';
 import { commands } from '../../handlers/commandHandler.js';
 
 /**
@@ -104,18 +104,17 @@ async function sendCommandOverview(interaction) {
 
   const fields = [];
   for (const [categoryName, categoryCommands] of grouped.entries()) {
-    const lines = categoryCommands.map((cmd) => `**/${cmd.data.name}** — ${cmd.data.description}`);
-    fields.push({
-      name: `📂 ${categoryName} (${categoryCommands.length})`,
-      value: lines.join('\n'),
-    });
+    const lines = categoryCommands
+      .toSorted((a, b) => a.data.name.localeCompare(b.data.name))
+      .map((cmd) => `**/${cmd.data.name}** — ${cmd.data.description}`);
+    fields.push(field(`📂 ${categoryName} (${categoryCommands.length})`, lines.join('\n')));
   }
 
-  const embed = success(
+  const embed = info(
     '📚 Command List',
     `I currently have **${commands.size}** command(s). Use \`/help command:<name>\` for details.`,
     {
-      fields,
+      fields: fields.slice(0, 25),
       footer: `Requested by ${interaction.user.tag}`,
     },
   );
@@ -146,20 +145,20 @@ async function sendCommandDetail(interaction, requested) {
   const { data, cooldown, category, devOnly, userPermissions, botPermissions } = command;
 
   const fields = [
-    { name: '📂 Category', value: String(category || 'Other'), inline: true },
-    { name: '⏳ Cooldown', value: `${cooldown ?? 3}s`, inline: true },
+    field('📂 Category', String(category || 'Other'), true),
+    field('⏳ Cooldown', `${cooldown ?? 3}s`, true),
   ];
 
   const userPerms = userPermissions?.length > 0 ? userPermissions.join(', ') : 'None';
   const botPerms = botPermissions?.length > 0 ? botPermissions.join(', ') : 'None';
-  fields.push({ name: '👤 Required Permissions', value: userPerms, inline: false });
-  fields.push({ name: '🤖 Bot Permissions Needed', value: botPerms, inline: false });
+  fields.push(field('👤 Required Permissions', userPerms));
+  fields.push(field('🤖 Bot Permissions Needed', botPerms));
 
   if (devOnly) {
-    fields.push({ name: '🔒 Access', value: 'Developer only (bot owner)', inline: false });
+    fields.push(field('🔒 Access', 'Developer only (bot owner)'));
   }
 
-  const embed = success(`/${data.name}`, data.description, {
+  const embed = info(`/${data.name}`, data.description, {
     fields,
     footer: `Requested by ${interaction.user.tag}`,
   });

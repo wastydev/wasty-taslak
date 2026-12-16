@@ -6,7 +6,7 @@
  */
 
 import { SlashCommandBuilder } from 'discord.js';
-import { success } from '../../utils/embedBuilder.js';
+import { success, field } from '../../utils/embedBuilder.js';
 
 /**
  * Command metadata structure. All future commands should follow this pattern.
@@ -57,21 +57,9 @@ export async function execute(interaction, client) {
 
   const embed = success('🏓 Pong!', `Here are the current latency metrics:`, {
     fields: [
-      {
-        name: '💓 WebSocket Heartbeat',
-        value: wsPing >= 0 ? `${wsPing}ms` : 'Measuring...',
-        inline: true,
-      },
-      {
-        name: '⚡ Roundtrip Latency',
-        value: `${roundtrip}ms`,
-        inline: true,
-      },
-      {
-        name: '⏱️ Process Uptime',
-        value: uptimeFormatted,
-        inline: true,
-      },
+      field('💓 WebSocket Heartbeat', wsPing >= 0 ? `${wsPing}ms` : 'Measuring...', true),
+      field('⚡ Roundtrip Latency', `${roundtrip}ms`, true),
+      field('⏱️ Process Uptime', uptimeFormatted, true),
     ],
     footer: `Requested by ${interaction.user.tag}`,
   });
